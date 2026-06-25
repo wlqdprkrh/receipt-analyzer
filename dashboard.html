@@ -1,0 +1,528 @@
+<title>영업소 매출·인원 효율 대시보드</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0C1220;
+  --surface:   #121928;
+  --raised:    #1B2640;
+  --border:    #263354;
+  --text-1:    #B8C4E8;
+  --text-2:    #5E6E99;
+  --text-3:    #3A4B73;
+  --accent:    #3D72FF;
+  --under:     #FF6240;
+  --over:      #40C4FF;
+  --avg:       #34D399;
+  --radius:    10px;
+  --font-ui:   'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  --font-mono: 'SF Mono', 'Consolas', 'Monaco', monospace;
+}
+
+html { background: var(--bg); color: var(--text-1); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+
+/* ── Header ── */
+.hdr {
+  display: flex; align-items: center; gap: 16px;
+  padding: 20px 28px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.hdr-logo {
+  width: 36px; height: 36px; border-radius: 8px;
+  background: var(--accent); display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.hdr-title { font-size: 17px; font-weight: 700; color: var(--text-1); letter-spacing: -.3px; }
+.hdr-sub { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+.hdr-right { margin-left: auto; font-size: 12px; color: var(--text-2); text-align: right; }
+.hdr-period { font-size: 13px; color: var(--text-1); font-weight: 600; }
+
+/* ── Layout ── */
+.page { padding: 20px 28px 40px; max-width: 1280px; }
+
+/* ── Filter bar ── */
+.filter-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.filter-label { font-size: 11px; color: var(--text-2); letter-spacing: .6px; text-transform: uppercase; margin-right: 4px; }
+.branch-btn {
+  padding: 5px 13px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-2); font-size: 12px;
+  font-family: var(--font-ui); cursor: pointer; transition: all .15s;
+  font-weight: 500;
+}
+.branch-btn:hover { border-color: var(--accent); color: var(--text-1); }
+.branch-btn.active {
+  background: var(--accent); border-color: var(--accent);
+  color: #fff; font-weight: 600;
+}
+
+/* ── KPI cards ── */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  margin-bottom: 20px;
+}
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px;
+}
+.kpi-label { font-size: 11px; color: var(--text-2); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 6px; }
+.kpi-val {
+  font-size: 24px; font-weight: 700; color: var(--text-1);
+  font-variant-numeric: tabular-nums; letter-spacing: -.5px;
+  font-family: var(--font-mono);
+}
+.kpi-unit { font-size: 13px; color: var(--text-2); font-weight: 400; margin-left: 3px; }
+.kpi-sub { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+/* ── Chart card ── */
+.chart-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px 20px 16px;
+  margin-bottom: 20px;
+}
+.chart-header {
+  display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px;
+}
+.chart-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
+.chart-legend {
+  display: flex; gap: 16px; margin-left: auto; align-items: center;
+}
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-bar { width: 12px; height: 8px; border-radius: 2px; }
+
+canvas { display: block; }
+
+/* ── Tables grid ── */
+.tables-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+}
+.table-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.table-head {
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.table-tag {
+  font-size: 10px; font-weight: 700; letter-spacing: .8px;
+  padding: 2px 7px; border-radius: 4px; text-transform: uppercase;
+}
+.tag-under { background: rgba(255,98,64,.18); color: var(--under); }
+.tag-over  { background: rgba(64,196,255,.18); color: var(--over); }
+.table-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
+.table-desc { font-size: 11px; color: var(--text-2); margin-left: auto; }
+
+.data-table { width: 100%; border-collapse: collapse; overflow-x: auto; }
+.data-table th {
+  padding: 8px 14px; font-size: 10px; font-weight: 600;
+  color: var(--text-2); text-align: right; letter-spacing: .4px;
+  text-transform: uppercase; border-bottom: 1px solid var(--border);
+}
+.data-table th:first-child, .data-table th:nth-child(2) { text-align: left; }
+.data-table td {
+  padding: 9px 14px; font-size: 12px; color: var(--text-1);
+  border-bottom: 1px solid rgba(38,51,84,.5);
+  text-align: right; font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+.data-table td:first-child, .data-table td:nth-child(2) {
+  text-align: left; font-family: var(--font-ui);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: var(--raised); }
+
+.rank { color: var(--text-3); font-size: 11px; }
+.dev-badge {
+  display: inline-block; padding: 1px 6px; border-radius: 4px;
+  font-size: 11px; font-weight: 600; font-family: var(--font-mono);
+}
+.dev-under { background: rgba(255,98,64,.18); color: var(--under); }
+.dev-over  { background: rgba(64,196,255,.18); color: var(--over); }
+
+/* ── Tooltip ── */
+#tooltip {
+  position: fixed; pointer-events: none; z-index: 100;
+  background: var(--raised); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px; font-size: 12px;
+  color: var(--text-1); box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  transition: opacity .1s; opacity: 0; min-width: 160px;
+}
+#tooltip.show { opacity: 1; }
+.tt-date { font-size: 11px; color: var(--text-2); margin-bottom: 6px; }
+.tt-row { display: flex; justify-content: space-between; gap: 20px; margin-top: 2px; }
+.tt-label { color: var(--text-2); }
+.tt-val { font-family: var(--font-mono); font-weight: 600; }
+
+/* ── No-data notice ── */
+.no-data {
+  padding: 40px; text-align: center; color: var(--text-2); font-size: 13px;
+}
+</style>
+
+<header class="hdr">
+  <div class="hdr-logo">🚦</div>
+  <div>
+    <div class="hdr-title">영업소 매출·인원 효율 대시보드</div>
+    <div class="hdr-sub">TG Operations Analytics</div>
+  </div>
+  <div class="hdr-right">
+    <div class="hdr-period">2026년 4월 (30일)</div>
+    <div>분석 기준: 영업소별 인당 매출 편차</div>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- Branch filter -->
+  <div class="filter-row">
+    <span class="filter-label">영업소</span>
+    <button class="branch-btn active" data-branch="ALL">전체</button>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Main chart -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <span class="chart-title" id="chartTitle">영업소별 일별 매출 · 인당 효율</span>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-bar" style="background:var(--accent)"></div>일 매출</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--avg)"></div>인당 매출</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--under)"></div>인원 부족 구간</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--over)"></div>인원 과다 구간</div>
+      </div>
+    </div>
+    <canvas id="mainChart" height="280"></canvas>
+  </div>
+
+  <!-- Top 5 tables -->
+  <div class="tables-grid">
+    <div class="table-card">
+      <div class="table-head">
+        <span class="table-tag tag-under">인원 부족</span>
+        <span class="table-title">인당 매출 과부하 Top 5</span>
+        <span class="table-desc">지점 평균 대비 인당 부담 높은 날</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table" id="underTable"></table>
+      </div>
+    </div>
+    <div class="table-card">
+      <div class="table-head">
+        <span class="table-tag tag-over">인원 과다</span>
+        <span class="table-title">인력 효율 저하 Top 5</span>
+        <span class="table-desc">지점 평균 대비 인당 기여 낮은 날</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table" id="overTable"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+const RAW = {"merged": [{"date": "2026-04-01", "branch": "서울TG", "total": 317999220, "staff": 3, "per_person": 105999740, "deviation": 0.9434}, {"date": "2026-04-01", "branch": "수원TG", "total": 243295597, "staff": 3, "per_person": 81098532, "deviation": 0.9567}, {"date": "2026-04-01", "branch": "천안TG", "total": 206140285, "staff": 3, "per_person": 68713428, "deviation": 0.9343}, {"date": "2026-04-01", "branch": "대전TG", "total": 185999842, "staff": 3, "per_person": 61999947, "deviation": 0.9301}, {"date": "2026-04-01", "branch": "이천TG", "total": 156653062, "staff": 3, "per_person": 52217687, "deviation": 0.9658}, {"date": "2026-04-01", "branch": "여주TG", "total": 106218986, "staff": 3, "per_person": 35406328, "deviation": 0.9186}, {"date": "2026-04-01", "branch": "강릉TG", "total": 144764912, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-01", "branch": "목감TG", "total": 123402465, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-01", "branch": "당진TG", "total": 93633520, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-01", "branch": "순천TG", "total": 86595001, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-01", "branch": "청주TG", "total": 122085393, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-01", "branch": "음성TG", "total": 77983858, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-02", "branch": "서울TG", "total": 316337401, "staff": 3, "per_person": 105445800, "deviation": 0.9385}, {"date": "2026-04-02", "branch": "수원TG", "total": 249281598, "staff": 3, "per_person": 83093866, "deviation": 0.9802}, {"date": "2026-04-02", "branch": "천안TG", "total": 207107961, "staff": 3, "per_person": 69035987, "deviation": 0.9387}, {"date": "2026-04-02", "branch": "대전TG", "total": 190531576, "staff": 3, "per_person": 63510525, "deviation": 0.9528}, {"date": "2026-04-02", "branch": "이천TG", "total": 148508277, "staff": 3, "per_person": 49502759, "deviation": 0.9156}, {"date": "2026-04-02", "branch": "여주TG", "total": 105071440, "staff": 3, "per_person": 35023813, "deviation": 0.9086}, {"date": "2026-04-02", "branch": "강릉TG", "total": 137436265, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-02", "branch": "목감TG", "total": 123100546, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-02", "branch": "당진TG", "total": 98001544, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-02", "branch": "순천TG", "total": 86040680, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-02", "branch": "청주TG", "total": 118337806, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-02", "branch": "음성TG", "total": 73494136, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-03", "branch": "서울TG", "total": 305560171, "staff": 3, "per_person": 101853390, "deviation": 0.9065}, {"date": "2026-04-03", "branch": "수원TG", "total": 234466036, "staff": 3, "per_person": 78155345, "deviation": 0.922}, {"date": "2026-04-03", "branch": "천안TG", "total": 212630304, "staff": 3, "per_person": 70876768, "deviation": 0.9637}, {"date": "2026-04-03", "branch": "대전TG", "total": 181274754, "staff": 3, "per_person": 60424918, "deviation": 0.9065}, {"date": "2026-04-03", "branch": "이천TG", "total": 150235543, "staff": 3, "per_person": 50078514, "deviation": 0.9263}, {"date": "2026-04-03", "branch": "여주TG", "total": 113836163, "staff": 3, "per_person": 37945387, "deviation": 0.9844}, {"date": "2026-04-03", "branch": "강릉TG", "total": 138418682, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-03", "branch": "목감TG", "total": 120549881, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-03", "branch": "당진TG", "total": 98399007, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-03", "branch": "순천TG", "total": 82156023, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-03", "branch": "청주TG", "total": 119625490, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-03", "branch": "음성TG", "total": 73443756, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-04", "branch": "서울TG", "total": 374488913, "staff": 3, "per_person": 124829637, "deviation": 1.111}, {"date": "2026-04-04", "branch": "수원TG", "total": 294891611, "staff": 3, "per_person": 98297203, "deviation": 1.1596}, {"date": "2026-04-04", "branch": "천안TG", "total": 262186996, "staff": 3, "per_person": 87395665, "deviation": 1.1883}, {"date": "2026-04-04", "branch": "대전TG", "total": 237865152, "staff": 3, "per_person": 79288384, "deviation": 1.1895}, {"date": "2026-04-04", "branch": "이천TG", "total": 189461323, "staff": 3, "per_person": 63153774, "deviation": 1.1681}, {"date": "2026-04-04", "branch": "여주TG", "total": 128662991, "staff": 3, "per_person": 42887663, "deviation": 1.1126}, {"date": "2026-04-04", "branch": "강릉TG", "total": 170375737, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-04", "branch": "목감TG", "total": 147544710, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-04", "branch": "당진TG", "total": 115443965, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-04", "branch": "순천TG", "total": 98609340, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-04", "branch": "청주TG", "total": 143936756, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-04", "branch": "음성TG", "total": 90362181, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-05", "branch": "서울TG", "total": 373878577, "staff": 3, "per_person": 124626192, "deviation": 1.1092}, {"date": "2026-04-05", "branch": "수원TG", "total": 295685973, "staff": 3, "per_person": 98561991, "deviation": 1.1627}, {"date": "2026-04-05", "branch": "천안TG", "total": 260310951, "staff": 3, "per_person": 86770317, "deviation": 1.1798}, {"date": "2026-04-05", "branch": "대전TG", "total": 232982193, "staff": 3, "per_person": 77660731, "deviation": 1.1651}, {"date": "2026-04-05", "branch": "이천TG", "total": 178798998, "staff": 3, "per_person": 59599666, "deviation": 1.1024}, {"date": "2026-04-05", "branch": "여주TG", "total": 132150553, "staff": 3, "per_person": 44050184, "deviation": 1.1428}, {"date": "2026-04-05", "branch": "강릉TG", "total": 168191606, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-05", "branch": "목감TG", "total": 151168244, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-05", "branch": "당진TG", "total": 113437237, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-05", "branch": "순천TG", "total": 99862512, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-05", "branch": "청주TG", "total": 146245078, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-05", "branch": "음성TG", "total": 89204669, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-06", "branch": "서울TG", "total": 320492756, "staff": 3, "per_person": 106830918, "deviation": 0.9508}, {"date": "2026-04-06", "branch": "수원TG", "total": 239125425, "staff": 3, "per_person": 79708475, "deviation": 0.9403}, {"date": "2026-04-06", "branch": "천안TG", "total": 204033702, "staff": 3, "per_person": 68011234, "deviation": 0.9247}, {"date": "2026-04-06", "branch": "대전TG", "total": 194947014, "staff": 3, "per_person": 64982338, "deviation": 0.9749}, {"date": "2026-04-06", "branch": "이천TG", "total": 153980025, "staff": 3, "per_person": 51326675, "deviation": 0.9493}, {"date": "2026-04-06", "branch": "여주TG", "total": 111666264, "staff": 3, "per_person": 37222088, "deviation": 0.9657}, {"date": "2026-04-06", "branch": "강릉TG", "total": 138780952, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-06", "branch": "목감TG", "total": 120290797, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-06", "branch": "당진TG", "total": 94278575, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-06", "branch": "순천TG", "total": 85491692, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-06", "branch": "청주TG", "total": 120938647, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-06", "branch": "음성TG", "total": 74659945, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-07", "branch": "서울TG", "total": 326312254, "staff": 3, "per_person": 108770751, "deviation": 0.9681}, {"date": "2026-04-07", "branch": "수원TG", "total": 236106090, "staff": 3, "per_person": 78702030, "deviation": 0.9284}, {"date": "2026-04-07", "branch": "천안TG", "total": 206311025, "staff": 3, "per_person": 68770341, "deviation": 0.9351}, {"date": "2026-04-07", "branch": "대전TG", "total": 186166266, "staff": 3, "per_person": 62055422, "deviation": 0.9309}, {"date": "2026-04-07", "branch": "이천TG", "total": 159185691, "staff": 3, "per_person": 53061897, "deviation": 0.9814}, {"date": "2026-04-07", "branch": "여주TG", "total": 111924367, "staff": 3, "per_person": 37308122, "deviation": 0.9679}, {"date": "2026-04-07", "branch": "강릉TG", "total": 143421636, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-07", "branch": "목감TG", "total": 119550922, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-07", "branch": "당진TG", "total": 92145261, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-07", "branch": "순천TG", "total": 83498947, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-07", "branch": "청주TG", "total": 123438229, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-07", "branch": "음성TG", "total": 74019927, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-08", "branch": "서울TG", "total": 335938743, "staff": 3, "per_person": 111979581, "deviation": 0.9966}, {"date": "2026-04-08", "branch": "수원TG", "total": 245990870, "staff": 3, "per_person": 81996956, "deviation": 0.9673}, {"date": "2026-04-08", "branch": "천안TG", "total": 214484251, "staff": 3, "per_person": 71494750, "deviation": 0.9721}, {"date": "2026-04-08", "branch": "대전TG", "total": 188375457, "staff": 3, "per_person": 62791819, "deviation": 0.942}, {"date": "2026-04-08", "branch": "이천TG", "total": 158095015, "staff": 3, "per_person": 52698338, "deviation": 0.9747}, {"date": "2026-04-08", "branch": "여주TG", "total": 109384895, "staff": 3, "per_person": 36461631, "deviation": 0.9459}, {"date": "2026-04-08", "branch": "강릉TG", "total": 141609740, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-08", "branch": "목감TG", "total": 125841498, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-08", "branch": "당진TG", "total": 92186959, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-08", "branch": "순천TG", "total": 83655407, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-08", "branch": "청주TG", "total": 119802520, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-08", "branch": "음성TG", "total": 77098026, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-09", "branch": "서울TG", "total": 325282122, "staff": 3, "per_person": 108427374, "deviation": 0.965}, {"date": "2026-04-09", "branch": "수원TG", "total": 244477681, "staff": 3, "per_person": 81492560, "deviation": 0.9613}, {"date": "2026-04-09", "branch": "천안TG", "total": 206134931, "staff": 3, "per_person": 68711643, "deviation": 0.9343}, {"date": "2026-04-09", "branch": "대전TG", "total": 191719553, "staff": 3, "per_person": 63906517, "deviation": 0.9587}, {"date": "2026-04-09", "branch": "이천TG", "total": 154594463, "staff": 3, "per_person": 51531487, "deviation": 0.9531}, {"date": "2026-04-09", "branch": "여주TG", "total": 109112497, "staff": 3, "per_person": 36370832, "deviation": 0.9436}, {"date": "2026-04-09", "branch": "강릉TG", "total": 137307064, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-09", "branch": "목감TG", "total": 121072994, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-09", "branch": "당진TG", "total": 97142382, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-09", "branch": "순천TG", "total": 84811322, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-09", "branch": "청주TG", "total": 119831149, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-09", "branch": "음성TG", "total": 74933014, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-10", "branch": "서울TG", "total": 310108984, "staff": 3, "per_person": 103369661, "deviation": 0.92}, {"date": "2026-04-10", "branch": "수원TG", "total": 246074028, "staff": 3, "per_person": 82024676, "deviation": 0.9676}, {"date": "2026-04-10", "branch": "천안TG", "total": 216629959, "staff": 3, "per_person": 72209986, "deviation": 0.9818}, {"date": "2026-04-10", "branch": "대전TG", "total": 192354769, "staff": 3, "per_person": 64118256, "deviation": 0.9619}, {"date": "2026-04-10", "branch": "이천TG", "total": 157555033, "staff": 3, "per_person": 52518344, "deviation": 0.9714}, {"date": "2026-04-10", "branch": "여주TG", "total": 113404051, "staff": 3, "per_person": 37801350, "deviation": 0.9807}, {"date": "2026-04-10", "branch": "강릉TG", "total": 138911976, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-10", "branch": "목감TG", "total": 120885057, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-10", "branch": "당진TG", "total": 95413814, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-10", "branch": "순천TG", "total": 86856512, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-10", "branch": "청주TG", "total": 116436044, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-10", "branch": "음성TG", "total": 72574436, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-11", "branch": "서울TG", "total": 379839047, "staff": 3, "per_person": 126613015, "deviation": 1.1268}, {"date": "2026-04-11", "branch": "수원TG", "total": 279170701, "staff": 3, "per_person": 93056900, "deviation": 1.0978}, {"date": "2026-04-11", "branch": "천안TG", "total": 245290307, "staff": 3, "per_person": 81763435, "deviation": 1.1117}, {"date": "2026-04-11", "branch": "대전TG", "total": 228208546, "staff": 3, "per_person": 76069515, "deviation": 1.1412}, {"date": "2026-04-11", "branch": "이천TG", "total": 178600204, "staff": 3, "per_person": 59533401, "deviation": 1.1011}, {"date": "2026-04-11", "branch": "여주TG", "total": 128800821, "staff": 3, "per_person": 42933607, "deviation": 1.1138}, {"date": "2026-04-11", "branch": "강릉TG", "total": 165026924, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-11", "branch": "목감TG", "total": 144731186, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-11", "branch": "당진TG", "total": 112422265, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-11", "branch": "순천TG", "total": 106030472, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-11", "branch": "청주TG", "total": 138293194, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-11", "branch": "음성TG", "total": 89475175, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-12", "branch": "서울TG", "total": 382343250, "staff": 3, "per_person": 127447750, "deviation": 1.1343}, {"date": "2026-04-12", "branch": "수원TG", "total": 297538166, "staff": 3, "per_person": 99179388, "deviation": 1.17}, {"date": "2026-04-12", "branch": "천안TG", "total": 251854617, "staff": 3, "per_person": 83951539, "deviation": 1.1415}, {"date": "2026-04-12", "branch": "대전TG", "total": 220831157, "staff": 3, "per_person": 73610385, "deviation": 1.1043}, {"date": "2026-04-12", "branch": "이천TG", "total": 178338319, "staff": 3, "per_person": 59446106, "deviation": 1.0995}, {"date": "2026-04-12", "branch": "여주TG", "total": 131113624, "staff": 3, "per_person": 43704541, "deviation": 1.1338}, {"date": "2026-04-12", "branch": "강릉TG", "total": 168916672, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-12", "branch": "목감TG", "total": 153887542, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-12", "branch": "당진TG", "total": 114726116, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-12", "branch": "순천TG", "total": 100529776, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-12", "branch": "청주TG", "total": 143417622, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-12", "branch": "음성TG", "total": 90838465, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-13", "branch": "서울TG", "total": 325003458, "staff": 3, "per_person": 108334486, "deviation": 0.9642}, {"date": "2026-04-13", "branch": "수원TG", "total": 232593795, "staff": 3, "per_person": 77531265, "deviation": 0.9146}, {"date": "2026-04-13", "branch": "천안TG", "total": 217629007, "staff": 3, "per_person": 72543002, "deviation": 0.9864}, {"date": "2026-04-13", "branch": "대전TG", "total": 191092295, "staff": 3, "per_person": 63697431, "deviation": 0.9556}, {"date": "2026-04-13", "branch": "이천TG", "total": 151406819, "staff": 3, "per_person": 50468939, "deviation": 0.9335}, {"date": "2026-04-13", "branch": "여주TG", "total": 110165233, "staff": 3, "per_person": 36721744, "deviation": 0.9527}, {"date": "2026-04-13", "branch": "강릉TG", "total": 138298733, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-13", "branch": "목감TG", "total": 123146546, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-13", "branch": "당진TG", "total": 94327960, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-13", "branch": "순천TG", "total": 86728936, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-13", "branch": "청주TG", "total": 117336312, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-13", "branch": "음성TG", "total": 77967638, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-14", "branch": "서울TG", "total": 329381892, "staff": 3, "per_person": 109793964, "deviation": 0.9772}, {"date": "2026-04-14", "branch": "수원TG", "total": 234017129, "staff": 3, "per_person": 78005709, "deviation": 0.9202}, {"date": "2026-04-14", "branch": "천안TG", "total": 206923419, "staff": 3, "per_person": 68974473, "deviation": 0.9378}, {"date": "2026-04-14", "branch": "대전TG", "total": 186361350, "staff": 3, "per_person": 62120450, "deviation": 0.9319}, {"date": "2026-04-14", "branch": "이천TG", "total": 153087200, "staff": 3, "per_person": 51029066, "deviation": 0.9438}, {"date": "2026-04-14", "branch": "여주TG", "total": 112273048, "staff": 3, "per_person": 37424349, "deviation": 0.9709}, {"date": "2026-04-14", "branch": "강릉TG", "total": 139459766, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-14", "branch": "목감TG", "total": 128184642, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-14", "branch": "당진TG", "total": 90569249, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-14", "branch": "순천TG", "total": 87442314, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-14", "branch": "청주TG", "total": 122287371, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-14", "branch": "음성TG", "total": 72554094, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-15", "branch": "서울TG", "total": 316735777, "staff": 3, "per_person": 105578592, "deviation": 0.9396}, {"date": "2026-04-15", "branch": "수원TG", "total": 234957439, "staff": 3, "per_person": 78319146, "deviation": 0.9239}, {"date": "2026-04-15", "branch": "천안TG", "total": 214072915, "staff": 3, "per_person": 71357638, "deviation": 0.9702}, {"date": "2026-04-15", "branch": "대전TG", "total": 181187893, "staff": 3, "per_person": 60395964, "deviation": 0.906}, {"date": "2026-04-15", "branch": "이천TG", "total": 152629377, "staff": 3, "per_person": 50876459, "deviation": 0.941}, {"date": "2026-04-15", "branch": "여주TG", "total": 108041244, "staff": 3, "per_person": 36013748, "deviation": 0.9343}, {"date": "2026-04-15", "branch": "강릉TG", "total": 143424732, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-15", "branch": "목감TG", "total": 121231329, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-15", "branch": "당진TG", "total": 91927531, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-15", "branch": "순천TG", "total": 85629773, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-15", "branch": "청주TG", "total": 122729871, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-15", "branch": "음성TG", "total": 77055014, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-16", "branch": "서울TG", "total": 328196553, "staff": 3, "per_person": 109398851, "deviation": 0.9736}, {"date": "2026-04-16", "branch": "수원TG", "total": 236940328, "staff": 3, "per_person": 78980109, "deviation": 0.9317}, {"date": "2026-04-16", "branch": "천안TG", "total": 200380116, "staff": 3, "per_person": 66793372, "deviation": 0.9082}, {"date": "2026-04-16", "branch": "대전TG", "total": 195153648, "staff": 3, "per_person": 65051216, "deviation": 0.9759}, {"date": "2026-04-16", "branch": "이천TG", "total": 159756978, "staff": 3, "per_person": 53252326, "deviation": 0.985}, {"date": "2026-04-16", "branch": "여주TG", "total": 106767830, "staff": 3, "per_person": 35589276, "deviation": 0.9233}, {"date": "2026-04-16", "branch": "강릉TG", "total": 140651790, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-16", "branch": "목감TG", "total": 122565304, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-16", "branch": "당진TG", "total": 95667901, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-16", "branch": "순천TG", "total": 88089804, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-16", "branch": "청주TG", "total": 122216228, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-16", "branch": "음성TG", "total": 72913098, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-17", "branch": "서울TG", "total": 308990863, "staff": 3, "per_person": 102996954, "deviation": 0.9167}, {"date": "2026-04-17", "branch": "수원TG", "total": 239522463, "staff": 3, "per_person": 79840821, "deviation": 0.9419}, {"date": "2026-04-17", "branch": "천안TG", "total": 205395280, "staff": 3, "per_person": 68465093, "deviation": 0.9309}, {"date": "2026-04-17", "branch": "대전TG", "total": 194919802, "staff": 3, "per_person": 64973267, "deviation": 0.9747}, {"date": "2026-04-17", "branch": "이천TG", "total": 151050525, "staff": 3, "per_person": 50350175, "deviation": 0.9313}, {"date": "2026-04-17", "branch": "여주TG", "total": 106962849, "staff": 3, "per_person": 35654283, "deviation": 0.925}, {"date": "2026-04-17", "branch": "강릉TG", "total": 137652037, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-17", "branch": "목감TG", "total": 123404609, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-17", "branch": "당진TG", "total": 97648164, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-17", "branch": "순천TG", "total": 83322246, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-17", "branch": "청주TG", "total": 116841779, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-17", "branch": "음성TG", "total": 76375503, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-18", "branch": "서울TG", "total": 370231301, "staff": 3, "per_person": 123410433, "deviation": 1.0983}, {"date": "2026-04-18", "branch": "수원TG", "total": 300128887, "staff": 3, "per_person": 100042962, "deviation": 1.1802}, {"date": "2026-04-18", "branch": "천안TG", "total": 246343865, "staff": 3, "per_person": 82114621, "deviation": 1.1165}, {"date": "2026-04-18", "branch": "대전TG", "total": 230912356, "staff": 3, "per_person": 76970785, "deviation": 1.1547}, {"date": "2026-04-18", "branch": "이천TG", "total": 188798455, "staff": 3, "per_person": 62932818, "deviation": 1.164}, {"date": "2026-04-18", "branch": "여주TG", "total": 136984938, "staff": 3, "per_person": 45661646, "deviation": 1.1846}, {"date": "2026-04-18", "branch": "강릉TG", "total": 165424323, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-18", "branch": "목감TG", "total": 153554007, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-18", "branch": "당진TG", "total": 116743922, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-18", "branch": "순천TG", "total": 100411391, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-18", "branch": "청주TG", "total": 144084391, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-18", "branch": "음성TG", "total": 90211580, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-19", "branch": "서울TG", "total": 388567219, "staff": 3, "per_person": 129522406, "deviation": 1.1527}, {"date": "2026-04-19", "branch": "수원TG", "total": 281157299, "staff": 3, "per_person": 93719099, "deviation": 1.1056}, {"date": "2026-04-19", "branch": "천안TG", "total": 258190938, "staff": 3, "per_person": 86063646, "deviation": 1.1702}, {"date": "2026-04-19", "branch": "대전TG", "total": 232532630, "staff": 3, "per_person": 77510876, "deviation": 1.1628}, {"date": "2026-04-19", "branch": "이천TG", "total": 185534304, "staff": 3, "per_person": 61844768, "deviation": 1.1439}, {"date": "2026-04-19", "branch": "여주TG", "total": 129612072, "staff": 3, "per_person": 43204024, "deviation": 1.1208}, {"date": "2026-04-19", "branch": "강릉TG", "total": 161634809, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-19", "branch": "목감TG", "total": 144907613, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-19", "branch": "당진TG", "total": 115365302, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-19", "branch": "순천TG", "total": 103237481, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-19", "branch": "청주TG", "total": 141183188, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-19", "branch": "음성TG", "total": 91564301, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-20", "branch": "서울TG", "total": 332962330, "staff": 3, "per_person": 110987443, "deviation": 0.9878}, {"date": "2026-04-20", "branch": "수원TG", "total": 233524979, "staff": 3, "per_person": 77841659, "deviation": 0.9183}, {"date": "2026-04-20", "branch": "천안TG", "total": 214903260, "staff": 3, "per_person": 71634420, "deviation": 0.974}, {"date": "2026-04-20", "branch": "대전TG", "total": 186344452, "staff": 3, "per_person": 62114817, "deviation": 0.9318}, {"date": "2026-04-20", "branch": "이천TG", "total": 160478851, "staff": 3, "per_person": 53492950, "deviation": 0.9894}, {"date": "2026-04-20", "branch": "여주TG", "total": 108294126, "staff": 3, "per_person": 36098042, "deviation": 0.9365}, {"date": "2026-04-20", "branch": "강릉TG", "total": 142729798, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-20", "branch": "목감TG", "total": 123353988, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-20", "branch": "당진TG", "total": 93540523, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-20", "branch": "순천TG", "total": 86648087, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-20", "branch": "청주TG", "total": 117476204, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-20", "branch": "음성TG", "total": 72414925, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-21", "branch": "서울TG", "total": 310462433, "staff": 3, "per_person": 103487477, "deviation": 0.921}, {"date": "2026-04-21", "branch": "수원TG", "total": 248480425, "staff": 3, "per_person": 82826808, "deviation": 0.9771}, {"date": "2026-04-21", "branch": "천안TG", "total": 203731879, "staff": 3, "per_person": 67910626, "deviation": 0.9234}, {"date": "2026-04-21", "branch": "대전TG", "total": 192546253, "staff": 3, "per_person": 64182084, "deviation": 0.9628}, {"date": "2026-04-21", "branch": "이천TG", "total": 156810229, "staff": 3, "per_person": 52270076, "deviation": 0.9668}, {"date": "2026-04-21", "branch": "여주TG", "total": 106616322, "staff": 3, "per_person": 35538774, "deviation": 0.922}, {"date": "2026-04-21", "branch": "강릉TG", "total": 137496728, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-21", "branch": "목감TG", "total": 125694753, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-21", "branch": "당진TG", "total": 96206583, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-21", "branch": "순천TG", "total": 87942757, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-21", "branch": "청주TG", "total": 116735522, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-21", "branch": "음성TG", "total": 75418592, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-22", "branch": "서울TG", "total": 328747708, "staff": 3, "per_person": 109582569, "deviation": 0.9753}, {"date": "2026-04-22", "branch": "수원TG", "total": 242960019, "staff": 3, "per_person": 80986673, "deviation": 0.9554}, {"date": "2026-04-22", "branch": "천안TG", "total": 209693323, "staff": 3, "per_person": 69897774, "deviation": 0.9504}, {"date": "2026-04-22", "branch": "대전TG", "total": 195598285, "staff": 3, "per_person": 65199428, "deviation": 0.9781}, {"date": "2026-04-22", "branch": "이천TG", "total": 154966809, "staff": 3, "per_person": 51655603, "deviation": 0.9554}, {"date": "2026-04-22", "branch": "여주TG", "total": 111357286, "staff": 3, "per_person": 37119095, "deviation": 0.963}, {"date": "2026-04-22", "branch": "강릉TG", "total": 139460168, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-22", "branch": "목감TG", "total": 124074251, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-22", "branch": "당진TG", "total": 91068683, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-22", "branch": "순천TG", "total": 84150517, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-22", "branch": "청주TG", "total": 115808779, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-22", "branch": "음성TG", "total": 75375912, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-23", "branch": "서울TG", "total": 322783549, "staff": 3, "per_person": 107594516, "deviation": 0.9576}, {"date": "2026-04-23", "branch": "수원TG", "total": 250726335, "staff": 3, "per_person": 83575445, "deviation": 0.9859}, {"date": "2026-04-23", "branch": "천안TG", "total": 207873839, "staff": 3, "per_person": 69291279, "deviation": 0.9421}, {"date": "2026-04-23", "branch": "대전TG", "total": 192459473, "staff": 3, "per_person": 64153157, "deviation": 0.9624}, {"date": "2026-04-23", "branch": "이천TG", "total": 152324640, "staff": 3, "per_person": 50774880, "deviation": 0.9391}, {"date": "2026-04-23", "branch": "여주TG", "total": 113338633, "staff": 3, "per_person": 37779544, "deviation": 0.9801}, {"date": "2026-04-23", "branch": "강릉TG", "total": 139774667, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-23", "branch": "목감TG", "total": 123705864, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-23", "branch": "당진TG", "total": 98525459, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-23", "branch": "순천TG", "total": 85042425, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-23", "branch": "청주TG", "total": 122282902, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-23", "branch": "음성TG", "total": 76586557, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-24", "branch": "서울TG", "total": 324068342, "staff": 3, "per_person": 108022780, "deviation": 0.9614}, {"date": "2026-04-24", "branch": "수원TG", "total": 232939288, "staff": 3, "per_person": 77646429, "deviation": 0.916}, {"date": "2026-04-24", "branch": "천안TG", "total": 212960091, "staff": 3, "per_person": 70986697, "deviation": 0.9652}, {"date": "2026-04-24", "branch": "대전TG", "total": 193534020, "staff": 3, "per_person": 64511340, "deviation": 0.9678}, {"date": "2026-04-24", "branch": "이천TG", "total": 151962643, "staff": 3, "per_person": 50654214, "deviation": 0.9369}, {"date": "2026-04-24", "branch": "여주TG", "total": 110958927, "staff": 3, "per_person": 36986309, "deviation": 0.9595}, {"date": "2026-04-24", "branch": "강릉TG", "total": 142506946, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-24", "branch": "목감TG", "total": 126988707, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-24", "branch": "당진TG", "total": 97309693, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-24", "branch": "순천TG", "total": 87572570, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-24", "branch": "청주TG", "total": 121865089, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-24", "branch": "음성TG", "total": 74594999, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-25", "branch": "서울TG", "total": 382317315, "staff": 3, "per_person": 127439105, "deviation": 1.1342}, {"date": "2026-04-25", "branch": "수원TG", "total": 279972905, "staff": 3, "per_person": 93324301, "deviation": 1.1009}, {"date": "2026-04-25", "branch": "천안TG", "total": 261258023, "staff": 3, "per_person": 87086007, "deviation": 1.1841}, {"date": "2026-04-25", "branch": "대전TG", "total": 224076010, "staff": 3, "per_person": 74692003, "deviation": 1.1205}, {"date": "2026-04-25", "branch": "이천TG", "total": 185172715, "staff": 3, "per_person": 61724238, "deviation": 1.1417}, {"date": "2026-04-25", "branch": "여주TG", "total": 132896641, "staff": 3, "per_person": 44298880, "deviation": 1.1493}, {"date": "2026-04-25", "branch": "강릉TG", "total": 170011068, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-25", "branch": "목감TG", "total": 146495999, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-25", "branch": "당진TG", "total": 116727597, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-25", "branch": "순천TG", "total": 100370575, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-25", "branch": "청주TG", "total": 149933465, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-25", "branch": "음성TG", "total": 85270531, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-26", "branch": "서울TG", "total": 388700813, "staff": 3, "per_person": 129566937, "deviation": 1.1531}, {"date": "2026-04-26", "branch": "수원TG", "total": 291646258, "staff": 3, "per_person": 97215419, "deviation": 1.1468}, {"date": "2026-04-26", "branch": "천안TG", "total": 243627125, "staff": 3, "per_person": 81209041, "deviation": 1.1042}, {"date": "2026-04-26", "branch": "대전TG", "total": 229567699, "staff": 3, "per_person": 76522566, "deviation": 1.148}, {"date": "2026-04-26", "branch": "이천TG", "total": 181948316, "staff": 3, "per_person": 60649438, "deviation": 1.1218}, {"date": "2026-04-26", "branch": "여주TG", "total": 131681612, "staff": 3, "per_person": 43893870, "deviation": 1.1387}, {"date": "2026-04-26", "branch": "강릉TG", "total": 161650623, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-26", "branch": "목감TG", "total": 146220966, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-26", "branch": "당진TG", "total": 112136748, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-26", "branch": "순천TG", "total": 101056302, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-26", "branch": "청주TG", "total": 145828206, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-26", "branch": "음성TG", "total": 86842204, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-27", "branch": "서울TG", "total": 315376509, "staff": 3, "per_person": 105125503, "deviation": 0.9356}, {"date": "2026-04-27", "branch": "수원TG", "total": 237497295, "staff": 3, "per_person": 79165765, "deviation": 0.9339}, {"date": "2026-04-27", "branch": "천안TG", "total": 210436311, "staff": 3, "per_person": 70145437, "deviation": 0.9538}, {"date": "2026-04-27", "branch": "대전TG", "total": 182249207, "staff": 3, "per_person": 60749735, "deviation": 0.9114}, {"date": "2026-04-27", "branch": "이천TG", "total": 156363888, "staff": 3, "per_person": 52121296, "deviation": 0.964}, {"date": "2026-04-27", "branch": "여주TG", "total": 111887418, "staff": 3, "per_person": 37295806, "deviation": 0.9676}, {"date": "2026-04-27", "branch": "강릉TG", "total": 135666303, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-27", "branch": "목감TG", "total": 120479012, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-27", "branch": "당진TG", "total": 99154155, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-27", "branch": "순천TG", "total": 87814954, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-27", "branch": "청주TG", "total": 118288357, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-27", "branch": "음성TG", "total": 74887843, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-28", "branch": "서울TG", "total": 334696754, "staff": 3, "per_person": 111565584, "deviation": 0.9929}, {"date": "2026-04-28", "branch": "수원TG", "total": 249126965, "staff": 3, "per_person": 83042321, "deviation": 0.9796}, {"date": "2026-04-28", "branch": "천안TG", "total": 205963231, "staff": 3, "per_person": 68654410, "deviation": 0.9335}, {"date": "2026-04-28", "branch": "대전TG", "total": 187156819, "staff": 3, "per_person": 62385606, "deviation": 0.9359}, {"date": "2026-04-28", "branch": "이천TG", "total": 150019238, "staff": 3, "per_person": 50006412, "deviation": 0.9249}, {"date": "2026-04-28", "branch": "여주TG", "total": 112246516, "staff": 3, "per_person": 37415505, "deviation": 0.9707}, {"date": "2026-04-28", "branch": "강릉TG", "total": 143124336, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-28", "branch": "목감TG", "total": 127008378, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-28", "branch": "당진TG", "total": 93782317, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-28", "branch": "순천TG", "total": 86842756, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-28", "branch": "청주TG", "total": 121527203, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-28", "branch": "음성TG", "total": 74711574, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-29", "branch": "서울TG", "total": 315633572, "staff": 3, "per_person": 105211190, "deviation": 0.9364}, {"date": "2026-04-29", "branch": "수원TG", "total": 250215910, "staff": 3, "per_person": 83405303, "deviation": 0.9839}, {"date": "2026-04-29", "branch": "천안TG", "total": 201436553, "staff": 3, "per_person": 67145517, "deviation": 0.913}, {"date": "2026-04-29", "branch": "대전TG", "total": 184553669, "staff": 3, "per_person": 61517889, "deviation": 0.9229}, {"date": "2026-04-29", "branch": "이천TG", "total": 152700683, "staff": 3, "per_person": 50900227, "deviation": 0.9415}, {"date": "2026-04-29", "branch": "여주TG", "total": 110674425, "staff": 3, "per_person": 36891475, "deviation": 0.9571}, {"date": "2026-04-29", "branch": "강릉TG", "total": 139940125, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-29", "branch": "목감TG", "total": 125483762, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-29", "branch": "당진TG", "total": 99210118, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-29", "branch": "순천TG", "total": 88125302, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-29", "branch": "청주TG", "total": 121648637, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-29", "branch": "음성TG", "total": 72627416, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-30", "branch": "서울TG", "total": 321006682, "staff": 3, "per_person": 107002227, "deviation": 0.9523}, {"date": "2026-04-30", "branch": "수원TG", "total": 246703825, "staff": 3, "per_person": 82234608, "deviation": 0.9701}, {"date": "2026-04-30", "branch": "천안TG", "total": 205275679, "staff": 3, "per_person": 68425226, "deviation": 0.9304}, {"date": "2026-04-30", "branch": "대전TG", "total": 187779380, "staff": 3, "per_person": 62593126, "deviation": 0.939}, {"date": "2026-04-30", "branch": "이천TG", "total": 156867366, "staff": 3, "per_person": 52289122, "deviation": 0.9671}, {"date": "2026-04-30", "branch": "여주TG", "total": 107021906, "staff": 3, "per_person": 35673968, "deviation": 0.9255}, {"date": "2026-04-30", "branch": "강릉TG", "total": 136304147, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-30", "branch": "목감TG", "total": 121680802, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-30", "branch": "당진TG", "total": 97210468, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-30", "branch": "순천TG", "total": 82156182, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-30", "branch": "청주TG", "total": 121122582, "staff": 0, "per_person": 0, "deviation": 0.0}, {"date": "2026-04-30", "branch": "음성TG", "total": 78173829, "staff": 0, "per_person": 0, "deviation": 0.0}], "under5": [{"date": "2026-04-04", "branch": "대전TG", "total": 237865152, "staff": 3, "per_person": 79288384, "deviation": 1.1895}, {"date": "2026-04-04", "branch": "천안TG", "total": 262186996, "staff": 3, "per_person": 87395665, "deviation": 1.1883}, {"date": "2026-04-18", "branch": "여주TG", "total": 136984938, "staff": 3, "per_person": 45661646, "deviation": 1.1846}, {"date": "2026-04-25", "branch": "천안TG", "total": 261258023, "staff": 3, "per_person": 87086007, "deviation": 1.1841}, {"date": "2026-04-18", "branch": "수원TG", "total": 300128887, "staff": 3, "per_person": 100042962, "deviation": 1.1802}], "over5": [{"date": "2026-04-15", "branch": "대전TG", "total": 181187893, "staff": 3, "per_person": 60395964, "deviation": 0.906}, {"date": "2026-04-03", "branch": "서울TG", "total": 305560171, "staff": 3, "per_person": 101853390, "deviation": 0.9065}, {"date": "2026-04-03", "branch": "대전TG", "total": 181274754, "staff": 3, "per_person": 60424918, "deviation": 0.9065}, {"date": "2026-04-16", "branch": "천안TG", "total": 200380116, "staff": 3, "per_person": 66793372, "deviation": 0.9082}, {"date": "2026-04-02", "branch": "여주TG", "total": 105071440, "staff": 3, "per_person": 35023813, "deviation": 0.9086}], "branch_avg": {"서울TG": 112360494, "수원TG": 84769059, "천안TG": 73546779, "대전TG": 66658683, "이천TG": 54065388, "여주TG": 38545863}, "branches": ["강릉TG", "당진TG", "대전TG", "목감TG", "서울TG", "수원TG", "순천TG", "여주TG", "음성TG", "이천TG", "천안TG", "청주TG"], "dates": ["2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06", "2026-04-07", "2026-04-08", "2026-04-09", "2026-04-10", "2026-04-11", "2026-04-12", "2026-04-13", "2026-04-14", "2026-04-15", "2026-04-16", "2026-04-17", "2026-04-18", "2026-04-19", "2026-04-20", "2026-04-21", "2026-04-22", "2026-04-23", "2026-04-24", "2026-04-25", "2026-04-26", "2026-04-27", "2026-04-28", "2026-04-29", "2026-04-30"]};
+
+const branches = RAW.branches.filter(b => RAW.merged.some(m => m.branch === b && m.staff > 0));
+const dates    = RAW.dates;
+let   current  = 'ALL';
+
+/* ── Build filter buttons ── */
+const filterRow = document.querySelector('.filter-row');
+branches.forEach(b => {
+  const btn = document.createElement('button');
+  btn.className = 'branch-btn';
+  btn.dataset.branch = b;
+  btn.textContent = b;
+  filterRow.appendChild(btn);
+});
+filterRow.addEventListener('click', e => {
+  const btn = e.target.closest('.branch-btn');
+  if (!btn) return;
+  current = btn.dataset.branch;
+  document.querySelectorAll('.branch-btn').forEach(b => b.classList.toggle('active', b.dataset.branch === current));
+  render();
+});
+
+/* ── Helpers ── */
+const fmt = n => n >= 1e8 ? (n/1e8).toFixed(1) + '억' : n >= 1e4 ? (n/1e4).toFixed(0) + '만' : n.toLocaleString();
+const fmtFull = n => (n / 1e8).toFixed(2) + '억 원';
+const fmtW = n => (n / 1e4).toFixed(0) + '만 원';
+
+function getFiltered() {
+  if (current === 'ALL') return branches.flatMap(b => dates.map(d => RAW.merged.find(m => m.branch === b && m.date === d)).filter(Boolean));
+  return dates.map(d => RAW.merged.find(m => m.branch === current && m.date === d)).filter(Boolean);
+}
+
+function getDailyTotals() {
+  if (current === 'ALL') {
+    return dates.map(d => {
+      const rows = RAW.merged.filter(m => m.date === d && m.staff > 0);
+      const total = rows.reduce((s, m) => s + m.total, 0);
+      const totalStaff = rows.reduce((s, m) => s + m.staff, 0);
+      const perPerson = totalStaff > 0 ? total / totalStaff : 0;
+      return { date: d, total, staff: totalStaff, per_person: perPerson, deviation: 1 };
+    });
+  } else {
+    return dates.map(d => RAW.merged.find(m => m.branch === current && m.date === d) || null).filter(Boolean);
+  }
+}
+
+/* ── KPI ── */
+function renderKPI(data) {
+  const active = data.filter(m => m.staff > 0);
+  const totalSales  = active.reduce((s, m) => s + m.total, 0);
+  const avgDaily    = active.length > 0 ? totalSales / dates.length : 0;
+  const avgPerPerson = active.length > 0 ? active.reduce((s,m)=>s+m.per_person,0)/active.length : 0;
+  const maxPerPerson = active.length > 0 ? Math.max(...active.map(m=>m.per_person)) : 0;
+
+  const cards = [
+    { label: '월 총 매출', val: fmtFull(totalSales), unit: '', sub: '4월 누적' },
+    { label: '일 평균 매출', val: fmtFull(avgDaily), unit: '', sub: '근무 영업소 기준' },
+    { label: '평균 인당 매출', val: fmtW(avgPerPerson), unit: '', sub: '근무 인원 기준' },
+    { label: '최고 인당 매출', val: fmtW(maxPerPerson), unit: '', sub: '단일일 최대 부담' },
+  ];
+
+  document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+    <div class="kpi-card">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-val">${c.val}<span class="kpi-unit">${c.unit}</span></div>
+      <div class="kpi-sub">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+/* ── Chart ── */
+const canvas = document.getElementById('mainChart');
+const ctx    = canvas.getContext('2d');
+const tt     = document.getElementById('tooltip');
+
+let chartData = [];
+
+function drawChart(daily) {
+  const W = canvas.parentElement.clientWidth - 40;
+  canvas.width  = W;
+  canvas.height = 280;
+  const H = canvas.height;
+  const PAD = { t: 10, r: 60, b: 48, l: 70 };
+  const cW = W - PAD.l - PAD.r;
+  const cH = H - PAD.t - PAD.b;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const vals  = daily.map(d => d.total);
+  const ppVals = daily.filter(d => d.staff > 0).map(d => d.per_person);
+  const maxVal = Math.max(...vals) * 1.12;
+  const minPP  = Math.min(...ppVals) * 0.88;
+  const maxPP  = Math.max(...ppVals) * 1.12;
+
+  const xStep = cW / daily.length;
+  const barW  = xStep * 0.55;
+
+  /* Grid lines */
+  const gridCount = 5;
+  ctx.strokeStyle = '#1E2840';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= gridCount; i++) {
+    const y = PAD.t + cH - (i / gridCount) * cH;
+    ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W - PAD.r, y); ctx.stroke();
+  }
+
+  /* Y-axis labels left (sales) */
+  ctx.fillStyle = '#5E6E99';
+  ctx.font = '10px ' + getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() + ', monospace';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= gridCount; i++) {
+    const v = (maxVal / gridCount) * i;
+    const y = PAD.t + cH - (i / gridCount) * cH;
+    ctx.fillText(fmt(v), PAD.l - 6, y + 3.5);
+  }
+
+  /* Y-axis label right (per-person) */
+  ctx.textAlign = 'left';
+  for (let i = 0; i <= gridCount; i++) {
+    const v = minPP + ((maxPP - minPP) / gridCount) * i;
+    const y = PAD.t + cH - (i / gridCount) * cH;
+    ctx.fillText(fmt(v), W - PAD.r + 6, y + 3.5);
+  }
+
+  /* Avg reference line */
+  const avgPP = ppVals.reduce((a,b)=>a+b,0) / ppVals.length;
+  const avgY  = PAD.t + cH - ((avgPP - minPP) / (maxPP - minPP)) * cH;
+  ctx.strokeStyle = 'rgba(52,211,153,.4)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(PAD.l, avgY); ctx.lineTo(W - PAD.r, avgY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* Threshold zones: highlight bars by deviation */
+  const underThreshold = avgPP * 1.10;
+  const overThreshold  = avgPP * 0.94;
+
+  /* Bars */
+  daily.forEach((d, i) => {
+    const x  = PAD.l + i * xStep + (xStep - barW) / 2;
+    const bH = (d.total / maxVal) * cH;
+    const y  = PAD.t + cH - bH;
+
+    let barColor = '#3D72FF';
+    if (d.staff > 0) {
+      if (d.per_person > underThreshold) barColor = '#FF6240';
+      else if (d.per_person < overThreshold) barColor = '#40C4FF';
+    }
+
+    const grad = ctx.createLinearGradient(0, y, 0, PAD.t + cH);
+    grad.addColorStop(0, barColor);
+    grad.addColorStop(1, barColor + '55');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, bH, [3, 3, 0, 0]);
+    ctx.fill();
+  });
+
+  /* Per-person line */
+  ctx.strokeStyle = 'rgba(52,211,153,.9)';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  let first = true;
+  daily.forEach((d, i) => {
+    if (d.staff === 0) { first = true; return; }
+    const x = PAD.l + i * xStep + xStep / 2;
+    const y = PAD.t + cH - ((d.per_person - minPP) / (maxPP - minPP)) * cH;
+    if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  /* Dots on line */
+  daily.forEach((d, i) => {
+    if (d.staff === 0) return;
+    const x = PAD.l + i * xStep + xStep / 2;
+    const y = PAD.t + cH - ((d.per_person - minPP) / (maxPP - minPP)) * cH;
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = d.per_person > underThreshold ? 'var(--under)' : d.per_person < overThreshold ? 'var(--over)' : '#34D399';
+    ctx.fill();
+  });
+
+  /* X-axis labels */
+  ctx.fillStyle = '#5E6E99';
+  ctx.textAlign = 'center';
+  ctx.font = '9.5px system-ui, sans-serif';
+  const step = Math.max(1, Math.ceil(daily.length / 15));
+  daily.forEach((d, i) => {
+    if (i % step !== 0) return;
+    const x = PAD.l + i * xStep + xStep / 2;
+    ctx.fillText(d.date.slice(5), x, H - 10);
+  });
+
+  /* Axis labels */
+  ctx.save();
+  ctx.translate(12, PAD.t + cH/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillStyle = '#3A4B73';
+  ctx.font = '10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('일 매출', 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(W - 10, PAD.t + cH/2);
+  ctx.rotate(Math.PI/2);
+  ctx.fillStyle = '#3A4B73';
+  ctx.font = '10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('인당 매출', 0, 0);
+  ctx.restore();
+
+  /* Store for hover */
+  chartData = daily.map((d, i) => ({
+    ...d,
+    cx: PAD.l + i * xStep + xStep / 2,
+    bx: PAD.l + i * xStep + (xStep - barW) / 2,
+    bw: barW,
+    ppY: d.staff > 0 ? PAD.t + cH - ((d.per_person - minPP) / (maxPP - minPP)) * cH : null
+  }));
+}
+
+/* ── Hover tooltip ── */
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const closest = chartData.reduce((best, d) => Math.abs(d.cx - mx) < Math.abs(best.cx - mx) ? d : best, chartData[0]);
+  if (!closest) return;
+
+  tt.innerHTML = `
+    <div class="tt-date">${closest.date}&nbsp;&nbsp;${current !== 'ALL' ? current : '전체 합산'}</div>
+    <div class="tt-row"><span class="tt-label">일 매출</span><span class="tt-val">${fmtFull(closest.total)}</span></div>
+    ${closest.staff > 0 ? `
+    <div class="tt-row"><span class="tt-label">근무 인원</span><span class="tt-val">${closest.staff}명</span></div>
+    <div class="tt-row"><span class="tt-label">인당 매출</span><span class="tt-val">${fmtW(closest.per_person)}</span></div>
+    <div class="tt-row"><span class="tt-label">편차비</span><span class="tt-val">${closest.deviation ? (closest.deviation * 100).toFixed(1) + '%' : '—'}</span></div>
+    ` : '<div class="tt-row"><span class="tt-label">근무 데이터 없음</span></div>'}
+  `;
+  tt.className = 'show';
+  const tx = e.clientX + 14;
+  const ty = e.clientY - 10;
+  tt.style.left = (tx + 180 > window.innerWidth ? e.clientX - 190 : tx) + 'px';
+  tt.style.top  = ty + 'px';
+});
+canvas.addEventListener('mouseleave', () => { tt.className = ''; });
+
+/* ── Table rendering ── */
+function renderTable(id, rows, type) {
+  const isUnder = type === 'under';
+  const headers = ['#', '일자', '영업소', '일 매출', '근무', '인당 매출', '편차'];
+  document.getElementById(id).innerHTML = `
+    <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.filter(r => r.staff > 0).slice(0,5).map((r, i) => `
+      <tr>
+        <td class="rank">${i+1}</td>
+        <td>${r.date.slice(5)}</td>
+        <td>${r.branch}</td>
+        <td>${fmtFull(r.total)}</td>
+        <td>${r.staff}명</td>
+        <td>${fmtW(r.per_person)}</td>
+        <td><span class="dev-badge ${isUnder ? 'dev-under' : 'dev-over'}">${(r.deviation * 100).toFixed(1)}%</span></td>
+      </tr>
+    `).join('')}</tbody>
+  `;
+}
+
+/* ── Main render ── */
+function render() {
+  const daily = getDailyTotals();
+  const all   = getFiltered();
+  renderKPI(all);
+  drawChart(daily);
+  document.getElementById('chartTitle').textContent =
+    current === 'ALL' ? '전체 합산 일별 매출 · 인당 효율' : `${current} 일별 매출 · 인당 효율`;
+
+  // Top5: if ALL, use global; if branch, filter for that branch
+  let under5, over5;
+  if (current === 'ALL') {
+    under5 = [...RAW.under5];
+    over5  = [...RAW.over5];
+  } else {
+    const branchData = RAW.merged.filter(m => m.branch === current && m.staff > 0);
+    under5 = [...branchData].sort((a,b) => b.deviation - a.deviation).slice(0,5);
+    over5  = [...branchData].sort((a,b) => a.deviation - b.deviation).slice(0,5);
+  }
+  renderTable('underTable', under5, 'under');
+  renderTable('overTable',  over5,  'over');
+}
+
+window.addEventListener('resize', () => {
+  const daily = getDailyTotals();
+  drawChart(daily);
+});
+
+render();
+</script>

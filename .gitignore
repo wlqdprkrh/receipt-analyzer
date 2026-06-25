@@ -1,0 +1,80 @@
+# ── 테스트 이미지 ──────────────────────────────────
+receipt/
+
+# ── 환경변수 · API 키 ──────────────────────────────
+.env
+.env.*
+!.env.example
+gemini.js
+
+# ── Node.js ────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnp
+.pnp.js
+.yarn/
+
+# ── 빌드 결과물 ────────────────────────────────────
+dist/
+build/
+out/
+.next/
+.nuxt/
+.vite/
+.cache/
+
+# ── 패키지 잠금파일 (선택적 추적 시 제거) ──────────
+# package-lock.json
+# yarn.lock
+
+# ── 운영체제 시스템 파일 ────────────────────────────
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+*~
+
+# ── 에디터 · IDE ────────────────────────────────────
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.history/
+
+# ── 로그 · 임시파일 ────────────────────────────────
+logs/
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+
+# ── 보안 · 인증서 ───────────────────────────────────
+*.pem
+*.key
+*.cert
+*.pfx
+*.p12
+secrets.*
+credentials.*

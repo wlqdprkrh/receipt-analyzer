@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>영수증 분석기</title>
+<style>
+/* ─── TOKENS ─── */
+:root {
+  --bg:          #0E1117;
+  --surface:     #181C27;
+  --surface-2:   #21263A;
+  --surface-3:   #2A3050;
+  --border:      #2C3250;
+  --border-soft: #1E2238;
+
+  --accent:      #EAB308;
+  --accent-dim:  #1A1600;
+  --accent-glow: rgba(234,179,8,.15);
+
+  --text:        #F1F3FA;
+  --text-2:      #8892B0;
+  --text-3:      #505878;
+
+  --ok:          #22C55E;
+  --ok-dim:      #0A1F10;
+  --err:         #EF4444;
+  --err-dim:     #1F0A0A;
+
+  --radius:      10px;
+  --radius-lg:   16px;
+  --font:        "Apple SD Gothic Neo", "Malgun Gothic", "Nanum Gothic", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  --mono:        "D2Coding", "Consolas", "Courier New", monospace;
+  --transition:  0.18s ease;
+}
+
+/* ─── RESET ─── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+button { cursor: pointer; font-family: inherit; }
+img { max-width: 100%; display: block; }
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+
+/* ─── HEADER ─── */
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 1.125rem 2rem;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.logo {
+  width: 30px; height: 30px;
+  background: var(--accent);
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.logo svg { display: block; }
+.brand { font-size: 0.9375rem; font-weight: 700; letter-spacing: -0.02em; }
+.brand-sub { color: var(--text-2); font-size: 0.75rem; margin-left: 0.25rem; font-weight: 400; }
+.header-tag {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ─── LAYOUT ─── */
+main {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; padding: 1.25rem 1rem 3rem; }
+  header { padding: 1rem 1.25rem; }
+}
+
+/* ─── PANEL ─── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.panel-head {
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.panel-label {
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-weight: 600;
+}
+.panel-body { padding: 1.25rem; }
+
+/* ─── UPLOAD ZONE ─── */
+.drop-zone {
+  position: relative;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+  padding: 2rem 1.25rem;
+  background: var(--surface-2);
+}
+.drop-zone:hover, .drop-zone.over {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+.drop-zone input {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0;
+}
+.drop-icon {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  display: grid; place-items: center;
+  transition: background var(--transition);
+}
+.drop-zone:hover .drop-icon, .drop-zone.over .drop-icon { background: var(--accent-glow); }
+.drop-text { color: var(--text-2); font-size: 0.875rem; }
+.drop-hint { color: var(--text-3); font-size: 0.75rem; }
+
+/* ─── PREVIEW ─── */
+#preview-wrap {
+  display: none;
+  margin-top: 1rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  position: relative;
+}
+#preview-wrap img {
+  width: 100%; max-height: 320px; object-fit: contain; background: #000;
+}
+.preview-overlay {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 0.5rem 0.75rem;
+  background: linear-gradient(transparent, rgba(0,0,0,.7));
+  font-size: 0.75rem; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ─── BUTTONS ─── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 0.4rem; padding: 0.625rem 1.25rem;
+  border-radius: var(--radius); border: none;
+  font-size: 0.875rem; font-weight: 600;
+  transition: opacity var(--transition), transform var(--transition), background var(--transition);
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-primary {
+  background: var(--accent); color: #000;
+  width: 100%; margin-top: 1rem;
+  font-size: 0.9375rem; padding: 0.75rem;
+}
+.btn-primary:not(:disabled):hover { opacity: 0.9; }
+.btn-ghost {
+  background: var(--surface-2); color: var(--text-2);
+  border: 1px solid var(--border);
+  font-size: 0.8rem; padding: 0.375rem 0.75rem;
+}
+.btn-ghost:hover { background: var(--surface-3); color: var(--text); }
+.btn-excel {
+  background: #16532A; color: #6EE7A0;
+  border: 1px solid #1d6b36;
+  font-size: 0.8rem; padding: 0.375rem 0.875rem;
+}
+.btn-excel:hover { background: #1a6332; }
+
+/* ─── MODEL BADGE ─── */
+.model-info {
+  margin-top: 0.75rem;
+  display: flex; align-items: center; gap: 0.375rem;
+  color: var(--text-3); font-size: 0.7rem; letter-spacing: 0.03em;
+}
+.model-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ok); box-shadow: 0 0 6px var(--ok);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* ─── RIGHT COLUMN ─── */
+#right-col { display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ─── RESULT PANEL ─── */
+#result-panel { display: flex; flex-direction: column; gap: 1rem; }
+
+/* ─── EMPTY STATE ─── */
+#empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 0.75rem;
+  padding: 4rem 2rem; color: var(--text-3); text-align: center;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+#empty-state .big-icon { font-size: 2.5rem; line-height: 1; }
+#empty-state p { font-size: 0.875rem; }
+
+/* ─── LOADING ─── */
+#loading-state {
+  display: none;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 2.5rem 2rem;
+}
+.loading-inner { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+.spinner {
+  width: 36px; height: 36px;
+  border: 3px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { color: var(--text-2); font-size: 0.875rem; }
+.loading-sub { color: var(--text-3); font-size: 0.75rem; margin-top: 0.25rem; }
+.skeleton-row {
+  width: 100%; height: 14px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skeleton-rows { display: flex; flex-direction: column; gap: 0.625rem; width: 100%; padding: 0 2rem; }
+.skeleton-row.short { width: 60%; }
+.skeleton-row.med   { width: 80%; }
+
+/* ─── RESULT CONTENT ─── */
+#result-content { display: none; flex-direction: column; gap: 1rem; }
+
+/* Summary cards */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+@media (max-width: 960px) { .summary-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 500px)  { .summary-grid { grid-template-columns: 1fr; } }
+
+.summary-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 0.875rem 1rem;
+}
+.summary-card.total {
+  background: var(--accent-dim); border-color: rgba(234,179,8,.25);
+}
+.card-label {
+  font-size: 0.6875rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-3); margin-bottom: 0.3rem;
+}
+.card-value {
+  font-size: 0.9375rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; word-break: break-all; line-height: 1.3;
+}
+.summary-card.total .card-value { color: var(--accent); font-size: 1.125rem; }
+
+/* Items table */
+.table-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+}
+.table-head-row {
+  padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+}
+.table-actions { display: flex; gap: 0.5rem; }
+.table-scroll { overflow-x: auto; }
+table {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.875rem; font-variant-numeric: tabular-nums;
+}
+thead th {
+  padding: 0.625rem 1.25rem; text-align: left;
+  font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-3); font-weight: 600;
+  border-bottom: 1px solid var(--border-soft); white-space: nowrap;
+}
+thead th:not(:first-child) { text-align: right; }
+tbody tr { border-bottom: 1px solid var(--border-soft); transition: background var(--transition); }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--surface-2); }
+td { padding: 0.75rem 1.25rem; color: var(--text); vertical-align: middle; }
+td:not(:first-child) { text-align: right; color: var(--text-2); }
+td.item-name { font-weight: 500; }
+td.amount { color: var(--text) !important; font-weight: 600; }
+.table-foot {
+  padding: 0.875rem 1.25rem; border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--surface-2);
+}
+.table-foot-label { font-size: 0.8rem; color: var(--text-2); font-weight: 600; letter-spacing: 0.04em; }
+.table-foot-total { font-size: 1.0625rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* ─── ERROR ─── */
+#error-state {
+  display: none;
+  background: var(--err-dim); border: 1px solid rgba(239,68,68,.3);
+  border-radius: var(--radius-lg); padding: 1.25rem 1.5rem;
+  color: var(--err); font-size: 0.875rem;
+}
+#error-state strong { display: block; margin-bottom: 0.25rem; }
+#error-msg { color: rgba(239,68,68,.8); }
+
+/* ─── HISTORY PANEL ─── */
+#history-panel {
+  display: none;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+}
+.history-head {
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+}
+.history-head-left { display: flex; align-items: center; gap: 0.625rem; }
+.history-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 20px; padding: 0 5px;
+  background: var(--surface-3); border-radius: 10px;
+  font-size: 0.6875rem; font-weight: 700; color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+#history-list { list-style: none; max-height: 340px; overflow-y: auto; }
+.history-item {
+  display: flex; align-items: center; gap: 0.875rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+  transition: background var(--transition);
+  position: relative;
+}
+.history-item:last-child { border-bottom: none; }
+.history-item:hover { background: var(--surface-2); }
+.history-item.active {
+  background: var(--accent-dim);
+  border-left: 2px solid var(--accent);
+  padding-left: calc(1.25rem - 2px);
+}
+.history-thumb {
+  width: 40px; height: 52px;
+  border-radius: 4px; overflow: hidden;
+  flex-shrink: 0;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+}
+.history-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.history-info { flex: 1; min-width: 0; }
+.history-store {
+  font-size: 0.875rem; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--text);
+}
+.history-item.active .history-store { color: var(--accent); }
+.history-meta {
+  font-size: 0.75rem; color: var(--text-3);
+  display: flex; gap: 0.5rem; margin-top: 0.125rem; flex-wrap: wrap;
+}
+.history-total {
+  font-size: 0.8125rem; font-weight: 700;
+  color: var(--text-2); font-variant-numeric: tabular-nums;
+  flex-shrink: 0; align-self: center;
+}
+.history-item.active .history-total { color: var(--accent); }
+.history-del {
+  opacity: 0; flex-shrink: 0;
+  width: 26px; height: 26px;
+  border-radius: 5px; border: none;
+  background: var(--err-dim);
+  color: var(--err);
+  display: grid; place-items: center;
+  transition: opacity var(--transition), background var(--transition);
+}
+.history-item:hover .history-del { opacity: 1; }
+.history-del:hover { background: rgba(239,68,68,.2); }
+.history-empty {
+  padding: 2rem 1.25rem; text-align: center;
+  color: var(--text-3); font-size: 0.8125rem;
+}
+
+/* ─── REVEAL ANIMATION ─── */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.reveal { animation: slideUp 0.3s ease forwards; }
+
+/* ─── FOCUS ─── */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ─── KEY MODAL ─── */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(0,0,0,.65); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.modal-backdrop.hidden { display: none; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); width: 100%; max-width: 440px;
+  padding: 1.75rem 1.75rem 1.5rem;
+  animation: slideUp 0.2s ease;
+}
+.modal-title {
+  font-size: 1rem; font-weight: 700; margin-bottom: 0.25rem; letter-spacing: -0.01em;
+}
+.modal-desc {
+  font-size: 0.8125rem; color: var(--text-2); margin-bottom: 1.25rem; line-height: 1.5;
+}
+.modal-desc a { color: var(--accent); text-decoration: none; }
+.modal-desc a:hover { text-decoration: underline; }
+.key-input-wrap { position: relative; margin-bottom: 1rem; }
+.key-input {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font-family: var(--mono);
+  font-size: 0.8125rem; padding: 0.625rem 2.5rem 0.625rem 0.875rem;
+  transition: border-color var(--transition);
+}
+.key-input:focus { outline: none; border-color: var(--accent); }
+.key-toggle {
+  position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--text-3); padding: 0.25rem;
+  display: grid; place-items: center;
+}
+.key-toggle:hover { color: var(--text-2); }
+.modal-actions { display: flex; gap: 0.625rem; justify-content: flex-end; }
+
+/* ─── KEY MISSING BANNER ─── */
+#key-banner {
+  display: none;
+  background: var(--accent-dim); border: 1px solid rgba(234,179,8,.3);
+  border-radius: var(--radius); padding: 0.75rem 1rem;
+  font-size: 0.8125rem; color: var(--accent);
+  display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0;
+}
+#key-banner.hidden { display: none; }
+#key-banner svg { flex-shrink: 0; }
+
+/* ─── KEY BUTTON IN HEADER ─── */
+.btn-key {
+  background: var(--surface-2); color: var(--text-2);
+  border: 1px solid var(--border);
+  font-size: 0.75rem; padding: 0.35rem 0.75rem;
+  border-radius: var(--radius);
+  display: inline-flex; align-items: center; gap: 0.375rem;
+}
+.btn-key:hover { background: var(--surface-3); color: var(--text); }
+.btn-key.key-set { border-color: rgba(34,197,94,.4); color: var(--ok); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <line x1="3" y1="4" x2="13" y2="4" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="3" y1="7" x2="13" y2="7" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="3" y1="10" x2="9" y2="10" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="3" y1="13" x2="7" y2="13" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <span class="brand">영수증 분석기 <span class="brand-sub">Receipt Analyzer</span></span>
+  <span class="header-tag">Gemini Vision</span>
+  <button class="btn btn-key" id="keyBtn" aria-label="API 키 설정" style="margin-left:auto;">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="4.5" cy="7.5" r="2.5"/>
+      <path d="M6.5 5.5l4-4M9 2l1 1M7.5 3.5l1 1"/>
+    </svg>
+    <span id="keyBtnLabel">API 키 설정</span>
+  </button>
+</header>
+
+<!-- ── API KEY MODAL ── -->
+<div class="modal-backdrop hidden" id="keyModal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <p class="modal-title" id="modal-title">Gemini API 키 설정</p>
+    <p class="modal-desc">
+      키는 브라우저 로컬스토리지에만 저장되며 외부로 전송되지 않습니다.<br>
+      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 발급받을 수 있습니다.
+    </p>
+    <div class="key-input-wrap">
+      <input type="password" class="key-input" id="keyInput" placeholder="AIza..." autocomplete="off" spellcheck="false">
+      <button class="key-toggle" id="keyToggle" aria-label="키 표시/숨기기" type="button">
+        <svg id="eyeIcon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 7.5C2.5 4 4.8 2 7.5 2s5 2 6.5 5.5C12.5 11 10.2 13 7.5 13S2.5 11 1 7.5z"/>
+          <circle cx="7.5" cy="7.5" r="2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="keyCancel">취소</button>
+      <button class="btn btn-primary" id="keySave" style="width:auto;margin-top:0;padding:0.5rem 1.25rem;">저장</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- ── LEFT: UPLOAD ── -->
+  <aside>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-label">이미지 업로드</span>
+      </div>
+      <div class="panel-body">
+        <div id="key-banner" class="hidden" role="alert">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="7" cy="7" r="6"/><path d="M7 4v3.5M7 10h.01"/>
+          </svg>
+          API 키가 필요합니다. 상단 <strong style="margin:0 .25rem">API 키 설정</strong> 버튼을 눌러주세요.
+        </div>
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="영수증 이미지 업로드">
+          <input type="file" id="fileInput" accept="image/*" aria-label="파일 선택">
+          <div class="drop-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" color="var(--text-2)">
+              <path d="M11 14V3m0 0L7.5 6.5M11 3l3.5 3.5"/>
+              <path d="M3 15v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            </svg>
+          </div>
+          <p class="drop-text">파일을 끌어다 놓거나 클릭하여 선택</p>
+          <p class="drop-hint">JPG, PNG, WEBP, HEIC — 최대 10MB</p>
+        </div>
+
+        <div id="preview-wrap" aria-label="이미지 미리보기">
+          <img id="preview-img" alt="업로드된 영수증 미리보기">
+          <div class="preview-overlay" id="file-name-label"></div>
+        </div>
+
+        <button class="btn btn-primary" id="analyzeBtn" disabled>
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="7.5" cy="7.5" r="6"/><path d="M5 7.5l2 2 3-3"/>
+          </svg>
+          영수증 분석하기
+        </button>
+
+        <div class="model-info">
+          <div class="model-dot"></div>
+          gemini-3.1-flash-lite · vision
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── RIGHT ── -->
+  <div id="right-col">
+
+    <!-- 분석 결과 -->
+    <section id="result-panel" aria-live="polite" aria-atomic="true">
+
+      <div id="empty-state">
+        <div class="big-icon" aria-hidden="true">🧾</div>
+        <p>영수증 이미지를 업로드하면<br>항목을 자동으로 추출합니다.</p>
+      </div>
+
+      <div id="loading-state" role="status" aria-label="분석 중">
+        <div class="loading-inner">
+          <div class="spinner"></div>
+          <div>
+            <p class="loading-text">AI가 영수증을 읽고 있습니다…</p>
+            <p class="loading-sub">한글 인식 및 항목 구조화 중</p>
+          </div>
+          <div class="skeleton-rows" aria-hidden="true">
+            <div class="skeleton-row short"></div>
+            <div class="skeleton-row med"></div>
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row short"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="error-state" role="alert">
+        <strong>분석 실패</strong>
+        <span id="error-msg"></span>
+      </div>
+
+      <div id="result-content">
+        <div class="summary-grid">
+          <div class="summary-card">
+            <div class="card-label">가맹점명</div>
+            <div class="card-value" id="r-store">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="card-label">사업자번호</div>
+            <div class="card-value" id="r-biz" style="font-variant-numeric:tabular-nums;letter-spacing:0.03em">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="card-label">결제 일시</div>
+            <div class="card-value" id="r-date">—</div>
+          </div>
+          <div class="summary-card total">
+            <div class="card-label">총 결제 금액</div>
+            <div class="card-value" id="r-total">—</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-head-row">
+            <span class="panel-label">항목 내역</span>
+            <div class="table-actions">
+              <button class="btn btn-ghost" id="copyBtn" aria-label="현재 결과 복사">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="7" height="7" rx="1"/><path d="M1 8V2a1 1 0 011-1h6"/>
+                </svg>
+                복사
+              </button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>품목명</th><th>수량</th><th>단가</th><th>금액</th>
+                </tr>
+              </thead>
+              <tbody id="items-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span class="table-foot-label">합계</span>
+            <span class="table-foot-total" id="r-total-foot">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 분석 기록 -->
+    <div id="history-panel" aria-label="분석 기록">
+      <div class="history-head">
+        <div class="history-head-left">
+          <span class="panel-label">분석 기록</span>
+          <span class="history-count" id="history-count">0</span>
+        </div>
+        <button class="btn btn-excel" id="exportBtn" aria-label="전체 기록 엑셀 다운로드">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 1v8M3.5 6l3 3 3-3"/><path d="M1 10v1.5A.5.5 0 001.5 12h10a.5.5 0 00.5-.5V10"/>
+          </svg>
+          엑셀 다운로드
+        </button>
+      </div>
+      <ul id="history-list" role="list"></ul>
+    </div>
+
+  </div><!-- /#right-col -->
+</main>
+
+<script>
+// ── CONFIG ──
+const GEMINI_MODEL  = 'gemini-3.1-flash-lite';
+const LS_KEY        = 'receipt_gemini_api_key';
+
+function getApiKey()  { return localStorage.getItem(LS_KEY) || ''; }
+function saveApiKey(k){ localStorage.setItem(LS_KEY, k.trim()); }
+function apiUrl(key)  {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`;
+}
+
+// ── KEY MODAL ──
+const keyModal   = document.getElementById('keyModal');
+const keyInput   = document.getElementById('keyInput');
+const keyBtn     = document.getElementById('keyBtn');
+const keyBtnLabel= document.getElementById('keyBtnLabel');
+const keyBanner  = document.getElementById('key-banner');
+const keyToggle  = document.getElementById('keyToggle');
+const eyeIcon    = document.getElementById('eyeIcon');
+
+function updateKeyUI() {
+  const hasKey = !!getApiKey();
+  keyBtnLabel.textContent = hasKey ? '키 변경' : 'API 키 설정';
+  keyBtn.classList.toggle('key-set', hasKey);
+  keyBanner.classList.toggle('hidden', hasKey);
+}
+
+keyBtn.addEventListener('click', () => {
+  keyInput.value = getApiKey();
+  keyModal.classList.remove('hidden');
+  keyInput.focus();
+});
+document.getElementById('keyCancel').addEventListener('click', () => keyModal.classList.add('hidden'));
+document.getElementById('keySave').addEventListener('click', () => {
+  const val = keyInput.value.trim();
+  if (!val) { keyInput.style.borderColor = 'var(--err)'; return; }
+  keyInput.style.borderColor = '';
+  saveApiKey(val);
+  keyModal.classList.add('hidden');
+  updateKeyUI();
+});
+keyModal.addEventListener('click', e => { if (e.target === keyModal) keyModal.classList.add('hidden'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') keyModal.classList.add('hidden'); });
+keyToggle.addEventListener('click', () => {
+  const isPass = keyInput.type === 'password';
+  keyInput.type = isPass ? 'text' : 'password';
+  eyeIcon.style.opacity = isPass ? '0.5' : '1';
+});
+
+updateKeyUI();
+
+// ── PROMPT ──
+const RECEIPT_PROMPT = `
+당신은 영수증 및 결제 전표 분석 전문가입니다.
+첨부된 영수증 이미지를 꼼꼼하게 분석하여 아래 형식의 JSON만 응답해주세요.
+JSON 외의 다른 텍스트, 마크다운 코드 블록(\`\`\`), 설명은 절대 포함하지 마세요.
+
+{
+  "가맹점명": "가맹점 또는 상호명 (없으면 null)",
+  "사업자번호": "XXX-XX-XXXXX 형식 (없으면 null)",
+  "결제일시": "YYYY-MM-DD HH:mm 형식으로 변환 (날짜만 있으면 YYYY-MM-DD, 없으면 null)",
+  "총금액": 숫자만 입력 (쉼표, 원화기호 제외. 없으면 null),
+  "항목": [
+    {
+      "품목명": "품목 이름 (한글 그대로)",
+      "수량": 숫자 (없으면 1),
+      "단가": 숫자 (없으면 null),
+      "금액": 숫자 (없으면 null)
+    }
+  ]
+}
+
+주의사항:
+- 한글 텍스트를 정확하게 인식해주세요.
+- 영수증에 없는 정보는 반드시 null로 표시하세요.
+- 항목이 없거나 읽을 수 없으면 빈 배열 []을 사용하세요.
+- 금액은 반드시 숫자만 입력하세요 (원화 기호, 쉼표 불포함).
+`.trim();
+
+// ── STATE ──
+let currentFile  = null;
+let activeId     = null;
+const records    = []; // { id, result, fileName, thumbUrl }
+
+// ── ELEMENTS ──
+const dropZone      = document.getElementById('dropZone');
+const fileInput     = document.getElementById('fileInput');
+const previewWrap   = document.getElementById('preview-wrap');
+const previewImg    = document.getElementById('preview-img');
+const fileLabel     = document.getElementById('file-name-label');
+const analyzeBtn    = document.getElementById('analyzeBtn');
+const emptyState    = document.getElementById('empty-state');
+const loadingState  = document.getElementById('loading-state');
+const errorState    = document.getElementById('error-state');
+const resultContent = document.getElementById('result-content');
+const copyBtn       = document.getElementById('copyBtn');
+const historyPanel  = document.getElementById('history-panel');
+const historyList   = document.getElementById('history-list');
+const historyCount  = document.getElementById('history-count');
+const exportBtn     = document.getElementById('exportBtn');
+
+// ── DRAG & DROP ──
+['dragenter','dragover'].forEach(e =>
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('over'); })
+);
+['dragleave','drop'].forEach(e =>
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('over'); })
+);
+dropZone.addEventListener('drop', ev => {
+  const file = ev.dataTransfer.files[0];
+  if (file) setFile(file);
+});
+dropZone.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' || ev.key === ' ') fileInput.click();
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) setFile(fileInput.files[0]);
+});
+
+function setFile(file) {
+  if (!file.type.startsWith('image/')) { showError('이미지 파일만 업로드할 수 있습니다.'); return; }
+  if (file.size > 10 * 1024 * 1024)   { showError('파일 크기가 10MB를 초과합니다.'); return; }
+  currentFile = file;
+  const url = URL.createObjectURL(file);
+  previewImg.src = url;
+  fileLabel.textContent = file.name;
+  previewWrap.style.display = 'block';
+  analyzeBtn.disabled = false;
+  if (activeId === null) setState('empty');
+}
+
+// ── ANALYZE ──
+analyzeBtn.addEventListener('click', analyze);
+
+async function analyze() {
+  if (!currentFile) return;
+  const key = getApiKey();
+  if (!key) {
+    keyModal.classList.remove('hidden');
+    keyInput.focus();
+    return;
+  }
+  setState('loading');
+  analyzeBtn.disabled = true;
+
+  try {
+    const b64 = await toBase64(currentFile);
+    const mimeType = currentFile.type || 'image/jpeg';
+
+    const body = {
+      contents: [{ parts: [
+        { inlineData: { mimeType, data: b64 } },
+        { text: RECEIPT_PROMPT }
+      ]}],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 2048 }
+    };
+
+    const res = await fetch(apiUrl(key), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `API 오류 (${res.status})`);
+    }
+
+    const data = await res.json();
+    const raw  = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+
+    let parsed;
+    try {
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      parsed = JSON.parse(cleaned);
+    } catch {
+      throw new Error(`JSON 파싱 실패. 원본:\n${raw.slice(0, 300)}`);
+    }
+
+    // 기록 추가
+    const thumbUrl = URL.createObjectURL(currentFile);
+    const id = addRecord(parsed, currentFile.name, thumbUrl);
+    activeId = id;
+
+    renderResult(parsed);
+    setState('result');
+    renderHistory();
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    analyzeBtn.disabled = false;
+  }
+}
+
+// ── RECORDS ──
+function addRecord(result, fileName, thumbUrl) {
+  const id = Date.now() + Math.random();
+  records.unshift({ id, result, fileName, thumbUrl });
+  return id;
+}
+
+function removeRecord(id) {
+  const idx = records.findIndex(r => r.id === id);
+  if (idx === -1) return;
+  URL.revokeObjectURL(records[idx].thumbUrl);
+  records.splice(idx, 1);
+
+  if (activeId === id) {
+    if (records.length > 0) {
+      activeId = records[0].id;
+      renderResult(records[0].result);
+      setState('result');
+    } else {
+      activeId = null;
+      setState('empty');
+    }
+  }
+  renderHistory();
+}
+
+function viewRecord(id) {
+  const rec = records.find(r => r.id === id);
+  if (!rec) return;
+  activeId = id;
+  renderResult(rec.result);
+  setState('result');
+  renderHistory();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── RENDER RESULT ──
+function renderResult(data) {
+  document.getElementById('r-store').textContent = data['가맹점명'] ?? '알 수 없음';
+  document.getElementById('r-biz').textContent   = data['사업자번호'] ?? '알 수 없음';
+  document.getElementById('r-date').textContent  = data['결제일시'] ?? '알 수 없음';
+
+  const totalRaw = data['총금액'];
+  const totalStr = totalRaw != null ? formatMoney(totalRaw) + ' 원' : '알 수 없음';
+  document.getElementById('r-total').textContent      = totalStr;
+  document.getElementById('r-total-foot').textContent = totalStr;
+
+  const tbody = document.getElementById('items-tbody');
+  tbody.innerHTML = '';
+  const items = data['항목'] ?? [];
+
+  if (items.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="4" style="text-align:center;color:var(--text-3);padding:1.5rem;">항목 정보 없음</td>`;
+    tbody.appendChild(tr);
+    return;
+  }
+
+  items.forEach((item, i) => {
+    const tr = document.createElement('tr');
+    tr.style.animationDelay = `${i * 30}ms`;
+    tr.classList.add('reveal');
+    tr.innerHTML = `
+      <td class="item-name">${esc(item['품목명'] ?? '—')}</td>
+      <td>${item['수량'] != null ? item['수량'] : '—'}</td>
+      <td>${item['단가'] != null ? formatMoney(item['단가']) + ' 원' : '—'}</td>
+      <td class="amount">${item['금액'] != null ? formatMoney(item['금액']) + ' 원' : '—'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── RENDER HISTORY ──
+function renderHistory() {
+  historyCount.textContent = records.length;
+  historyPanel.style.display = records.length > 0 ? 'block' : 'none';
+  historyList.innerHTML = '';
+
+  if (records.length === 0) return;
+
+  records.forEach(rec => {
+    const r = rec.result;
+    const storeName  = r['가맹점명'] ?? '알 수 없음';
+    const date       = r['결제일시'] ?? '';
+    const itemCount  = (r['항목'] ?? []).length;
+    const total      = r['총금액'] != null ? formatMoney(r['총금액']) + ' 원' : '—';
+
+    const li = document.createElement('li');
+    li.className = 'history-item' + (rec.id === activeId ? ' active' : '');
+    li.setAttribute('role', 'button');
+    li.setAttribute('tabindex', '0');
+    li.setAttribute('aria-label', `${storeName} 기록 보기`);
+    li.innerHTML = `
+      <div class="history-thumb">
+        <img src="${rec.thumbUrl}" alt="${esc(storeName)} 영수증 썸네일" loading="lazy">
+      </div>
+      <div class="history-info">
+        <div class="history-store">${esc(storeName)}</div>
+        <div class="history-meta">
+          <span>${esc(date) || '날짜 없음'}</span>
+          ${itemCount > 0 ? `<span>${itemCount}개 항목</span>` : ''}
+        </div>
+      </div>
+      <div class="history-total">${esc(total)}</div>
+      <button class="history-del" data-id="${rec.id}" aria-label="${esc(storeName)} 기록 삭제" title="삭제">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <path d="M2 2l8 8M10 2l-8 8"/>
+        </svg>
+      </button>
+    `;
+
+    li.addEventListener('click', e => {
+      if (e.target.closest('.history-del')) return;
+      viewRecord(rec.id);
+    });
+    li.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); viewRecord(rec.id); }
+    });
+    li.querySelector('.history-del').addEventListener('click', e => {
+      e.stopPropagation();
+      removeRecord(rec.id);
+    });
+
+    historyList.appendChild(li);
+  });
+}
+
+// ── EXPORT EXCEL (HTML table → .xls, rowspan 셀 병합) ──
+exportBtn.addEventListener('click', () => {
+  if (records.length === 0) return;
+
+  const ordered = [...records].reverse();
+
+  const thStyle = 'background:#1a1a2e;color:#EAB308;font-weight:700;padding:6px 10px;border:1px solid #444;white-space:nowrap;text-align:center;';
+  const tdBase  = 'padding:5px 10px;border:1px solid #ccc;vertical-align:middle;';
+  const tdMeta  = tdBase + 'background:#f9f9f9;';
+  const tdItem  = tdBase;
+
+  const headers = ['번호','가맹점명','사업자번호','결제일시','총금액(원)','품목명','수량','단가(원)','금액(원)'];
+  let bodyRows = '';
+
+  ordered.forEach((rec, i) => {
+    const r     = rec.result;
+    const items = r['항목'] ?? [];
+    const span  = Math.max(items.length, 1);
+    const metaCells = `
+      <td rowspan="${span}" style="${tdMeta}text-align:center;">${i + 1}</td>
+      <td rowspan="${span}" style="${tdMeta}">${xmlEsc(r['가맹점명'] ?? '')}</td>
+      <td rowspan="${span}" style="${tdMeta}text-align:center;">${xmlEsc(r['사업자번호'] ?? '')}</td>
+      <td rowspan="${span}" style="${tdMeta}text-align:center;">${xmlEsc(r['결제일시'] ?? '')}</td>
+      <td rowspan="${span}" style="${tdMeta}text-align:right;font-weight:700;">${r['총금액'] != null ? Number(r['총금액']).toLocaleString('ko-KR') : ''}</td>
+    `;
+
+    if (items.length === 0) {
+      bodyRows += `<tr>${metaCells}<td style="${tdItem}"></td><td style="${tdItem}"></td><td style="${tdItem}"></td><td style="${tdItem}"></td></tr>`;
+    } else {
+      items.forEach((item, j) => {
+        const itemCells = `
+          <td style="${tdItem}">${xmlEsc(item['품목명'] ?? '')}</td>
+          <td style="${tdItem}text-align:center;">${item['수량'] ?? ''}</td>
+          <td style="${tdItem}text-align:right;">${item['단가'] != null ? Number(item['단가']).toLocaleString('ko-KR') : ''}</td>
+          <td style="${tdItem}text-align:right;font-weight:600;">${item['금액'] != null ? Number(item['금액']).toLocaleString('ko-KR') : ''}</td>
+        `;
+        bodyRows += j === 0
+          ? `<tr>${metaCells}${itemCells}</tr>`
+          : `<tr>${itemCells}</tr>`;
+      });
+    }
+  });
+
+  const html = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="UTF-8">
+  <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+    <x:Name>영수증 분석</x:Name>
+    <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+  </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+</head>
+<body>
+<table border="0" cellspacing="0" cellpadding="0">
+  <thead><tr>${headers.map(h => `<th style="${thStyle}">${h}</th>`).join('')}</tr></thead>
+  <tbody>${bodyRows}</tbody>
+</table>
+</body>
+</html>`.trim();
+
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  downloadBlob('﻿' + html, `영수증_${today}_${records.length}건.xls`, 'application/vnd.ms-excel;charset=utf-8');
+});
+
+// ── COPY ──
+copyBtn.addEventListener('click', () => {
+  const rec = records.find(r => r.id === activeId);
+  if (!rec) return;
+  const d = rec.result;
+  const lines = [
+    `가맹점명: ${d['가맹점명'] ?? '—'}`,
+    `사업자번호: ${d['사업자번호'] ?? '—'}`,
+    `결제일시: ${d['결제일시'] ?? '—'}`,
+    `총금액: ${d['총금액'] != null ? formatMoney(d['총금액']) + ' 원' : '—'}`,
+    '',
+    '품목명\t수량\t단가\t금액',
+    ...(d['항목'] ?? []).map(it =>
+      `${it['품목명'] ?? '—'}\t${it['수량'] ?? '—'}\t${it['단가'] != null ? formatMoney(it['단가']) + ' 원' : '—'}\t${it['금액'] != null ? formatMoney(it['금액']) + ' 원' : '—'}`
+    )
+  ].join('\n');
+
+  navigator.clipboard.writeText(lines).then(() => {
+    const orig = copyBtn.innerHTML;
+    copyBtn.textContent = '✓ 복사됨';
+    setTimeout(() => { copyBtn.innerHTML = orig; }, 1800);
+  });
+});
+
+// ── UTILS ──
+function setState(state) {
+  emptyState.style.display    = state === 'empty'   ? 'flex'  : 'none';
+  loadingState.style.display  = state === 'loading' ? 'block' : 'none';
+  errorState.style.display    = state === 'error'   ? 'block' : 'none';
+  resultContent.style.display = state === 'result'  ? 'flex'  : 'none';
+}
+
+function showError(msg) {
+  document.getElementById('error-msg').textContent = msg;
+  setState('error');
+}
+
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatMoney(n) { return Number(n).toLocaleString('ko-KR'); }
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function xmlEsc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+
+function downloadBlob(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), { href: url, download: filename });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+</script>
+</body>
+</html>
